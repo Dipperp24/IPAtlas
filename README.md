@@ -16,6 +16,27 @@ python3 -m ipatlas 1.1.1.1 --offline     # по ранее загруженны�
 
 В Windows вместо `python3` можно использовать `py -3`. Все зависимости входят в стандартную библиотеку.
 
+## Запуск на сервере из приватного GitHub
+
+На сервере с Bash, curl и Python 3.10+ вставьте блок целиком. Подойдёт fine-grained personal access token с доступом к репозиторию IPAtlas и правом Contents на чтение. Ввод токена скрыт.
+
+```bash
+(
+  set -e
+  app=$(mktemp)
+  trap 'rm -f -- "$app"' EXIT
+  read -rsp 'GitHub token: ' token </dev/tty
+  echo
+  printf 'Authorization: Bearer %s\n' "$token" |
+    curl -fsS -H @- -H 'Accept: application/vnd.github.raw+json' \
+      'https://api.github.com/repos/Dipperp24/IPAtlas/contents/ipatlas.pyz?ref=main' -o "$app"
+  unset token
+  python3 "$app"
+)
+```
+
+Аргументы CLI можно добавить после `python3 "$app"`. При изменении исходников обновите архив командой `python3 tools/build_zipapp.py`.
+
 ## Что означают результаты
 
 | Источник | Что показывает |
