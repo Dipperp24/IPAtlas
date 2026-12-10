@@ -2,6 +2,8 @@
 
 Консольная проверка внешнего или указанного IPv4/IPv6. В одном отчёте видны источники жалоб, тип сети, BGP-префикс, объявляющая его автономная система и результат проверки права на анонс по RPKI. Написан с нуля по мотивам [cii](https://github.com/arngory/cii) и [IPQuality](https://github.com/Dipperp24/IPQuality).
 
+![Пример отчёта IPAtlas для 1.1.1.1](docs/report.svg)
+
 ## Быстрый запуск на сервере
 
 Для проверки внешнего IP выполните команду в каталоге, доступном для записи. Понадобятся curl и Python 3.10+.
@@ -9,6 +11,8 @@
 ```bash
 curl -fsSLo ipatlas.pyz https://raw.githubusercontent.com/Dipperp24/IPAtlas/main/ipatlas.pyz && python3 ipatlas.pyz
 ```
+
+В интерактивном терминале откроется меню. Enter проверяет оба семейства, 2 выбирает IPv4, 3 — IPv6, 4 — указанный адрес. Без терминала обычный запуск проверяет оба семейства автоматически. Панели переключаются на одну колонку при ширине меньше 94 символов.
 
 Для повторной проверки достаточно `python3 ipatlas.pyz`.
 
@@ -18,6 +22,7 @@ curl -fsSLo ipatlas.pyz https://raw.githubusercontent.com/Dipperp24/IPAtlas/main
 
 ```bash
 python3 -m ipatlas                       # текущий внешний адрес
+python3 -m ipatlas --dual --json         # оба семейства и сетевые проверки сервера
 python3 -m ipatlas -6                    # внешний IPv6 (-4 для IPv4)
 python3 -m ipatlas 1.1.1.1
 python3 -m ipatlas 2606:4700:4700::1111 --json
@@ -34,6 +39,7 @@ python3 -m ipatlas 1.1.1.1 --offline     # по ранее загруженны�
 |---|---|
 | [RIPE RIS](https://stat.ripe.net/docs/data-api/api-endpoints/network-info.html) и [RIPE RPKI](https://stat.ripe.net/docs/data-api/api-endpoints/rpki-validation.html) | Видимый в BGP префикс и все объявляющие его AS. Для каждой пары префикс/AS отдельная проверка. `valid` означает, что анонс разрешён ROA, `unknown` — что покрывающая ROA неизвестна. |
 | [IPQuery](https://ipquery.io/) | Оценка страны и оператора, признаки VPN, прокси, Tor, дата-центра и мобильной сети по базе провайдера. |
+| [DB-IP](https://db-ip.com/) и [proxycheck.io](https://proxycheck.io/) | Геолокация по источникам, тип сети, признаки анонимизации и оценка риска proxycheck.io. |
 | [Cloudflare](https://www.cloudflare.com/cdn-cgi/trace) | В режиме текущего адреса показывает узел CDN, страну выхода и совпал ли адрес с наблюдением ipify. У двух сервисов могут различаться маршрут, прокси и семейство IP. |
 | [Spamhaus DROP](https://www.spamhaus.org/drop/) | Совпадение по диапазону с идентификатором записи SBL. IPv4 и IPv6 проверяются по разным спискам. Данные © The Spamhaus Project, [условия использования](https://www.spamhaus.org/drop/terms/). |
 | [Proofpoint Emerging Threats](https://rules.emergingthreats.net/blockrules/compromised-ips.txt) | Точное совпадение IPv4 со списком скомпрометированных узлов. |
@@ -45,7 +51,9 @@ python3 -m ipatlas 1.1.1.1 --offline     # по ранее загруженны�
 
 ## Сетевые обращения и кэш
 
-При автоопределении ipify видит адрес исходящего соединения. Явно переданный IP отключает обращения к ipify и Cloudflare. RIPEstat и IPQuery получают проверяемый адрес, AbuseIPDB и VirusTotal получают его при включении соответствующих проверок.
+При автоопределении ipify видит адрес исходящего соединения. Явно переданный IP отключает обращения к ipify и Cloudflare. В обычном отчёте текущего сервера и при `--dual --json` также проверяются HTTPS-ответы YouTube, Google, GitHub, OpenAI и Anthropic по сетевому пути системы. HTTP 401 от API означает запрос ключа. Эти проверки не определяют доступность подписки или каталога. Явный IP отключает проверки сервисов.
+
+RIPEstat, DB-IP, proxycheck.io и IPQuery получают проверяемый адрес, AbuseIPDB и VirusTotal получают его при включении соответствующих проверок.
 
 Списки Spamhaus, Emerging Threats и Google скачиваются целиком с серверов издателей и сверяются локально. Копии сохраняются на сутки в `$XDG_CACHE_HOME/ipatlas` или `~/.cache/ipatlas`. Режим `--offline` работает с явным IP и показывает отсутствие данных, если копии нет или ей больше суток. Дата загрузки и доступные метки издателя есть в JSON. Ключи передаются заголовками только соответствующим API.
 

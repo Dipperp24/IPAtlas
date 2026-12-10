@@ -56,7 +56,8 @@ def profile(ip):
     org = data["isp"]["org"]
     labels = [key.removeprefix("is_") for key, value in flags.items() if value]
     return result("info", f"{country} · {org} · " + (", ".join(labels) or "нет меток типа сети"),
-                  country=country, organization=org, **flags)
+                  country=country, organization=org, city=data["location"].get("city"),
+                  score=risk.get("risk_score"), **flags)
 
 
 def abuse(ip, key):
@@ -97,3 +98,33 @@ def edge(ip):
     return result("info", f'Узел {data["colo"]} · страна выхода {data["loc"]} · '
                   + ("адрес совпал с ipify" if same else "Cloudflare видит другой адрес выхода"),
                   same_egress=same, edge=data["colo"], country=data["loc"], family=observed.version)
+
+
+def dbip(ip):
+    data = get_json(f"https://api.db-ip.com/v2/free/{ip}")
+    if ip_address(data["ipAddress"]) != ip or not data["countryCode"]:
+        raise ValueError("unexpected address or country")
+    city = data.get("city") or ""
+    country = data["countryCode"]
+    return result("info", " · ".join(filter(None, (country, city))), country=country, city=city)
+
+
+def proxycheck(ip):
+    data = get_json(f"https://proxycheck.io/v3/{ip}?tag=0")
+    record = next((v for k, v in data.items() if k == str(ip)), None)
+    if data["status"] not in {"ok", "warning"} or not record:
+        raise ValueError("no proxycheck record")
+    flags = record["detections"]
+    facts = {}
+    for key in ("proxy", "vpn", "tor", "hosting", "compromised"):
+        if type(flags.get(key)) is bool:
+            facts[key] = flags[key]
+    score = flags.get("risk")
+    if type(score) is int and 0 <= score <= 100:
+        facts["score"] = score
+    if not facts:
+        raise ValueError("no detections")
+    network = record.get("network") or {}
+    return result("signal" if facts.get("compromised") else "info",
+                  network.get("type") or "Тип неизвестен", **facts,
+                  hostname=network.get("hostname"), country=record.get("location", {}).get("country_code"))

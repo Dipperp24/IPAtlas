@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="347" role="img" aria-label="Терминальный отчёт IPAtlas для 1.1.1.1">
+<rect width="100%" height="100%" rx="8" fill="#10151b"/>
+<g font-family="DejaVu Sans Mono,monospace" font-size="15" xml:space="preserve">
+<text x="17" y="26" fill="#7edaca">IPAtlas  2026-12-10 13:28:56 UTC</text>
+<text x="17" y="47" fill="#7edaca">╭─ Качество IP · IPv4 ──────────────────────────────╮ ╭─ Регион · IPv4 ────────────────────────────────────╮</text>
+<text x="17" y="68" fill="#cdd6df">│ Адрес       1.1.1.1                               │ │ IPQuery     AU · Brisbane                          │</text>
+<text x="17" y="89" fill="#cdd6df">│ Оператор    Cloudflare, Inc.                      │ │ DB-IP       AU · Sydney                            │</text>
+<text x="17" y="110" fill="#cdd6df">│ Сеть BGP    1.1.1.0/24 · AS13335                  │ │ proxycheck.io AU                                   │</text>
+<text x="17" y="131" fill="#cdd6df">│ Имя хоста   one.one.one.one                       │ ╰────────────────────────────────────────────────────╯</text>
+<text x="17" y="152" fill="#7edaca">│ RPKI AS13335 valid                                │ ╭─ Репутация и диапазоны · IPv4 ─────────────────────╮</text>
+<text x="17" y="173" fill="#cdd6df">│ ── Оценка риска                                   │ │ ✓ Spamhaus DROP    Префикс отсутствует в DROP      │</text>
+<text x="17" y="194" fill="#cdd6df">│ IPQuery        ··········  0/100                  │ │ ✓ Emerging Threats Адрес отсутствует в списке ET   │</text>
+<text x="17" y="215" fill="#cdd6df">│ proxycheck.io  ■■■■······  33/100                 │ │ · Google Crawlers  Вне диапазонов роботов Google   │</text>
+<text x="17" y="236" fill="#cdd6df">│ ── Признаки сети                                  │ │ Ответили 8 · сигналы 0 · ошибки 0                  │</text>
+<text x="17" y="257" fill="#cdd6df">│ Источник        Proxy VPN Tor Хостинг             │ │ Пропущены · AbuseIPDB, VirusTotal                  │</text>
+<text x="17" y="278" fill="#cdd6df">│ IPQuery         нет   нет нет да                  │ ╰────────────────────────────────────────────────────╯</text>
+<text x="17" y="299" fill="#cdd6df">│ proxycheck.io   нет   нет нет да                  │</text>
+<text x="17" y="320" fill="#cdd6df">╰───────────────────────────────────────────────────╯</text>
+</g></svg>

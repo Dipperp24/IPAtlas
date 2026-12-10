@@ -10,13 +10,11 @@ import os
 import sys
 from urllib.error import HTTPError
 
-from . import checks, feeds
+from . import checks, feeds, screen, services
 from .net import get_json, result
 
 SELF = {0: "https://api64.ipify.org?format=json", 4: "https://api.ipify.org?format=json",
         6: "https://api6.ipify.org?format=json"}
-LABEL = {"info": "Справка", "signal": "Есть сигнал", "clear": "Без совпадений",
-         "warning": "Внимание", "unavailable": "Нет данных", "skipped": "Пропуск"}
 
 
 def public_ip(value):
@@ -43,7 +41,8 @@ def checked(fn):
 def collect(ip, offline=False, vt=False, current=False):
     skipped = partial(result, "skipped", "Автономный режим")
     jobs = {}
-    for name, fn in [("RIPE RIS", checks.route), ("IPQuery", checks.profile)]:
+    for name, fn in [("RIPE RIS", checks.route), ("IPQuery", checks.profile),
+                     ("DB-IP", checks.dbip), ("proxycheck.io", checks.proxycheck)]:
         jobs[name] = skipped if offline else partial(fn, ip)
     if current and not offline:
         jobs["Cloudflare Edge"] = partial(checks.edge, ip)
@@ -80,6 +79,26 @@ def collect(ip, offline=False, vt=False, current=False):
             "checks": rows}
 
 
+def discover(family):
+    ip = public_ip(get_json(SELF[family])["ip"])
+    if family and ip.version != family:
+        raise ValueError("unexpected IP family")
+    return ip
+
+
+def menu():
+    print("\nIPAtlas  ·  диагностика сервера\n")
+    for number, name in enumerate(("Полный отчёт · IPv4 и IPv6", "Только IPv4", "Только IPv6",
+                                    "Проверить указанный IP"), 1):
+        print(f"  {number}   {name}")
+    print("  0   Выход")
+    while True:
+        choice = input("\nРежим [1]: ").strip() or "1"
+        if choice in {"0", "1", "2", "3", "4"}:
+            return choice
+        print("Введите число от 0 до 4.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="IPAtlas · репутация и маршрутизация публичного IP")
     parser.add_argument("ip", nargs="?", help="IPv4 или IPv6 (по умолчанию внешний адрес через ipify)")
@@ -89,30 +108,62 @@ def main():
     family = parser.add_mutually_exclusive_group()
     family.add_argument("-4", dest="family", action="store_const", const=4, help="определить внешний IPv4")
     family.add_argument("-6", dest="family", action="store_const", const=6, help="определить внешний IPv6")
+    family.add_argument("--dual", action="store_true", help="проверить оба семейства, включая режим JSON")
     args = parser.parse_args()
-    if args.ip and args.family:
-        parser.error("-4 и -6 предназначены для автоопределения")
+    if len(sys.argv) == 1 and sys.stdin.isatty() and sys.stdout.isatty():
+        try:
+            choice = menu()
+            if choice == "0":
+                return 0
+            if choice == "4":
+                args.ip = input("Публичный IP: ").strip()
+                if not args.ip:
+                    parser.error("требуется адрес")
+            args.family = {"2": 4, "3": 6}.get(choice)
+        except (KeyboardInterrupt, EOFError):
+            return 0
+    if args.ip and (args.family or args.dual):
+        parser.error("-4, -6 и --dual предназначены для автоопределения")
     if args.offline and not args.ip:
         parser.error("--offline требует явного IP")
-    try:
-        target = args.ip if args.ip else get_json(SELF[args.family or 0])["ip"]
-        ip = public_ip(target)
-        if args.family and ip.version != args.family:
-            raise ValueError("unexpected IP family")
-    except (OSError, HTTPException, ValueError, KeyError, TypeError):
-        parser.exit(2, "Нужен публичный IP. Если автоопределение недоступно, укажите адрес явно.\n")
-    report = collect(ip, args.offline, args.virustotal, args.ip is None)
-    if args.json:
-        print(json.dumps(report, ensure_ascii=False, indent=2))
-    else:
-        print(f"IPAtlas · {ip} · IPv{ip.version}")
-        print(report["checked_at"][:19].replace("T", " ") + " UTC\n")
-        for name, row in report["checks"].items():
-            detail = "".join(c if c.isprintable() else " " for c in row["detail"])
-            print(f"{name:<22} {LABEL[row['status']]:<16} {detail}")
-        print("\nОтветили: {answered} · Сигналы репутации: {signals} · Предупреждения: {warnings}"
-              " · Недоступны: {unavailable} · Пропущены: {skipped}".format(**report["summary"]))
-    return 0 if report["summary"]["answered"] else 1
+    dual = args.dual or (not args.ip and not args.family and not args.json)
+    families = [4, 6] if dual else [args.family or 0]
+    missing, reports, service_rows = [], [], {}
+    if sys.stderr.isatty() and not args.json:
+        print("Проверяю адреса и источники…", file=sys.stderr, flush=True)
+    with ThreadPoolExecutor(max_workers=9) as pool:
+        probes = {}
+        if not args.ip and (not args.json or args.dual):
+            probes = {name: pool.submit(checked, partial(services.probe, name)) for name in services.SERVICES}
+        if args.ip:
+            try:
+                ip = public_ip(args.ip)
+            except ValueError:
+                parser.error("нужен публичный IPv4 или IPv6")
+            reports.append(collect(ip, args.offline, args.virustotal))
+        else:
+            discovery = {f: pool.submit(discover, f) for f in families}
+            audits = []
+            for family_id, future in discovery.items():
+                try:
+                    ip = future.result()
+                except (OSError, HTTPException, ValueError, TypeError, KeyError):
+                    missing.append(family_id)
+                    continue
+                audits.append(pool.submit(collect, ip, False, args.virustotal, True))
+            reports = [f.result() for f in audits]
+        service_rows = {name: f.result() for name, f in probes.items()}
+    if args.json and dual:
+        print(json.dumps({"version": 2, "reports": reports, "missing_families": missing,
+                          "services": service_rows}, ensure_ascii=False, indent=2))
+    elif args.json and reports:
+        print(json.dumps(reports[0], ensure_ascii=False, indent=2))
+    elif not args.json:
+        print(screen.render(reports, missing, service_rows))
+    if not reports:
+        print("Внешний адрес определить не удалось.", file=sys.stderr)
+        return 2
+    return 0 if any(r["summary"]["answered"] for r in reports) else 1
 
 
 if __name__ == "__main__":
