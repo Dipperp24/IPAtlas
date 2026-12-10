@@ -2,7 +2,17 @@
 
 Консольная проверка внешнего или указанного IPv4/IPv6. В одном отчёте видны источники жалоб, тип сети, BGP-префикс, объявляющая его автономная система и результат проверки права на анонс по RPKI. Написан с нуля по мотивам [cii](https://github.com/arngory/cii) и [IPQuality](https://github.com/Dipperp24/IPQuality).
 
-## Запуск
+## Быстрый запуск на сервере
+
+Для проверки внешнего IP выполните команду в каталоге, доступном для записи. Понадобятся curl и Python 3.10+.
+
+```bash
+curl -fsSLo ipatlas.pyz https://raw.githubusercontent.com/Dipperp24/IPAtlas/main/ipatlas.pyz && python3 ipatlas.pyz
+```
+
+Для повторной проверки достаточно `python3 ipatlas.pyz`.
+
+## Запуск из исходников
 
 Нужен Python 3.10 или новее. Из каталога проекта:
 
@@ -16,26 +26,7 @@ python3 -m ipatlas 1.1.1.1 --offline     # по ранее загруженны�
 
 В Windows вместо `python3` можно использовать `py -3`. Все зависимости входят в стандартную библиотеку.
 
-## Запуск на сервере из приватного GitHub
-
-На сервере с Bash, curl и Python 3.10+ вставьте блок целиком. Подойдёт fine-grained personal access token с доступом к репозиторию IPAtlas и правом Contents на чтение. Ввод токена скрыт.
-
-```bash
-(
-  set -e
-  app=$(mktemp)
-  trap 'rm -f -- "$app"' EXIT
-  read -rsp 'GitHub token: ' token </dev/tty
-  echo
-  printf 'Authorization: Bearer %s\n' "$token" |
-    curl -fsS -H @- -H 'Accept: application/vnd.github.raw+json' \
-      'https://api.github.com/repos/Dipperp24/IPAtlas/contents/ipatlas.pyz?ref=main' -o "$app"
-  unset token
-  python3 "$app"
-)
-```
-
-Аргументы CLI можно добавить после `python3 "$app"`. При изменении исходников обновите архив командой `python3 tools/build_zipapp.py`.
+При изменении исходников обновите архив командой `python3 tools/build_zipapp.py`.
 
 ## Что означают результаты
 
